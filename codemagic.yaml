@@ -6,6 +6,21 @@ workflows:
     environment:
       java: 17
     scripts:
+      - name: Configure Android SDK
+        script: |
+          set -e
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Library/Android/sdk}}"
+          export ANDROID_HOME="$SDK" ANDROID_SDK_ROOT="$SDK"
+          SDKMANAGER="$(command -v sdkmanager || true)"
+          if [ -z "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$SDK/cmdline-tools" -name sdkmanager -type f | head -n 1)"
+          fi
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --sdk_root="$SDK" --licenses >/dev/null
+          "$SDKMANAGER" --sdk_root="$SDK" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          test -x "$SDK/build-tools/35.0.0/apksigner"
+          echo "ANDROID_HOME=$SDK" >> "$CM_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$CM_ENV"
       - name: Install Godot and templates
         script: |
           set -e
@@ -20,8 +35,11 @@ workflows:
           mkdir -p "$HOME/Library/Application Support/Godot" ~/.android build
           test -f ~/.android/debug.keystore || keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -dname 'CN=Android Debug' -keyalg RSA -validity 10000
           printf '[gd_resource type="EditorSettings" format=3]\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\nexport/android/debug_keystore = "%s/.android/debug.keystore"\n' "$ANDROID_HOME" "$JAVA_HOME" "$HOME" > "$HOME/Library/Application Support/Godot"/editor_settings-4.4.tres
-          ./godot --headless --editor --import --headless --path . --quit
+          ./godot --headless --editor --import --path . --quit
       - name: Export APK
-        script: ./godot --headless --path . --export-debug Android build/MyLittlePet.apk
+        script: |
+          set -e
+          ./godot --headless --verbose --path . --export-debug Android build/MyLittlePet.apk
+          test -s build/MyLittlePet.apk
     artifacts:
       - build/*.apk
