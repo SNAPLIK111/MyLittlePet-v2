@@ -1,7 +1,7 @@
 workflows:
   android:
     name: My Little Pet Android
-    instance_type: linux_x2
+    instance_type: mac_mini_m2
     max_build_duration: 60
     environment:
       java: 17
@@ -10,16 +10,16 @@ workflows:
         script: |
           set -e
           V=4.4.1
-          wget -q https://github.com/godotengine/godot-builds/releases/download/${V}-stable/Godot_v${V}-stable_linux.x86_64.zip
-          unzip -q Godot_v${V}-stable_linux.x86_64.zip
-          mv Godot_v${V}-stable_linux.x86_64 godot
-          wget -q https://github.com/godotengine/godot-builds/releases/download/${V}-stable/Godot_v${V}-stable_export_templates.tpz
+          curl -fL -O https://github.com/godotengine/godot-builds/releases/download/${V}-stable/Godot_v${V}-stable_macos.universal.zip
+          unzip -q Godot_v${V}-stable_macos.universal.zip
+          ln -s "$PWD/Godot.app/Contents/MacOS/Godot" godot
+          curl -fL -O https://github.com/godotengine/godot-builds/releases/download/${V}-stable/Godot_v${V}-stable_export_templates.tpz
           unzip -q Godot_v${V}-stable_export_templates.tpz
-          mkdir -p ~/.local/share/godot/export_templates/${V}.stable
-          cp -r templates/* ~/.local/share/godot/export_templates/${V}.stable/
-          mkdir -p ~/.config/godot ~/.android build
-          keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -dname 'CN=Android Debug' -keyalg RSA -validity 10000
-          printf '[gd_resource type="EditorSettings" format=3]\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\nexport/android/debug_keystore = "%s/.android/debug.keystore"\n' "$ANDROID_HOME" "$JAVA_HOME" "$HOME" > ~/.config/godot/editor_settings-4.4.tres
+          mkdir -p "$HOME/Library/Application Support/Godot/export_templates"/${V}.stable
+          cp -r templates/* "$HOME/Library/Application Support/Godot/export_templates"/${V}.stable/
+          mkdir -p "$HOME/Library/Application Support/Godot" ~/.android build
+          test -f ~/.android/debug.keystore || keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -dname 'CN=Android Debug' -keyalg RSA -validity 10000
+          printf '[gd_resource type="EditorSettings" format=3]\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\nexport/android/debug_keystore = "%s/.android/debug.keystore"\n' "$ANDROID_HOME" "$JAVA_HOME" "$HOME" > "$HOME/Library/Application Support/Godot"/editor_settings-4.4.tres
           ./godot --headless --editor --import --headless --path . --quit
       - name: Export APK
         script: ./godot --headless --path . --export-debug Android build/MyLittlePet.apk
